@@ -1,0 +1,37 @@
+# Settings sheet over the sample list (DEBUG harness with an in-memory household, no server).
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+    arguments:
+      "-UIPreviewSettings": true
+- extendedWaitUntil:
+    visible: "ben@example.com" # sample household member: only the harness shows it
+    timeout: 15000
+- assertVisible: "Settings"
+- scrollUntilVisible:
+    element: "Personal Access Tokens"
+    direction: DOWN
+- tapOn: "Personal Access Tokens"
+- extendedWaitUntil:
+    visible: "Claude Code"
+    timeout: 5000
+- assertVisible: "OpenClaw"
+- tapOn: "Settings" # back
+- scrollUntilVisible:
+    element: "Connect an Agent…"
+    direction: DOWN
+- assertVisible: "Connect an Agent…"
+- scrollUntilVisible:
+    element: "Sign Out Other Devices"
+    direction: DOWN
+- assertVisible: "Sign Out Other Devices"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Sourdough bread"
+    timeout: 5000
+- tapOn: "More"
+- tapOn: "Household & Settings"
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 5000

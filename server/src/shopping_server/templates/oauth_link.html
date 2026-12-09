@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Continue sign-in · Shopping List{% endblock %}
+{% block content %}
+<h1>Continue connecting?</h1>
+{% include "_client_badge.html" %}
+<p>Sign in as <strong>{{ email }}</strong> in this browser to finish connecting this app to your shopping list.</p>
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="button" type="submit">Continue</button>
+</form>
+<p class="small">If you didn't start connecting an app, close this page.</p>
+{% endblock %}

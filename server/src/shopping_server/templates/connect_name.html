@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Name the agent · Shopping List{% endblock %}
+{% block content %}
+<h1>Name the agent</h1>
+<p>The token will let it read and edit <strong>{{ household_name }}</strong>'s shopping list as
+<strong>{{ email }}</strong>: items, groups and recipes, nothing else. You can revoke it at any time in the app under
+Settings → Access Tokens.</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="/connect/token">
+  <input type="hidden" name="req" value="{{ req }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input class="field" type="text" name="name" value="{{ name }}" placeholder="OpenClaw" maxlength="{{ max_name }}"
+         autocomplete="off" required autofocus aria-label="Agent name">
+  <button class="button" type="submit">Create Token</button>
+</form>
+<p class="small">The token is shown once, on the next page.</p>
+{% endblock %}

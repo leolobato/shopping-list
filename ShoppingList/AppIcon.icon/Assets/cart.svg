@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Shopping cart with a checkmark</title>
+  <g fill="none" stroke="#ffffff" stroke-width="56" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M230 300 H310 L380 640 H730 L790 380 H340"/>
+    <path d="M470 500 L535 565 L660 440"/>
+  </g>
+  <g fill="#ffffff">
+    <circle cx="420" cy="740" r="46"/>
+    <circle cx="690" cy="740" r="46"/>
+  </g>
+</svg>

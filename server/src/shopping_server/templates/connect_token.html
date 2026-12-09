@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Access token · Shopping List{% endblock %}
+{% block content %}
+<h1>Token for {{ agent_name }}</h1>
+<p>It can read and edit <strong>{{ household_name }}</strong>'s shopping list as <strong>{{ email }}</strong>.
+<strong>Copy it now: it won't be shown again.</strong> Revoke it in the app under Settings → Access Tokens.</p>
+
+<div class="left">
+<div class="copy-row"><h2>Access token</h2><button class="copy" type="button" data-copy="token">Copy</button></div>
+<pre class="snippet" id="token">{{ token }}</pre>
+
+<div class="copy-row"><h2>Tell your agent</h2><button class="copy" type="button" data-copy="agent">Copy</button></div>
+<pre class="snippet" id="agent">Save this token securely and use it as a Bearer token for the Shopping List MCP server at {{ mcp_url }} (Streamable HTTP): send the header "Authorization: Bearer {{ token }}" with every request. It gives access to the {{ household_name }} shopping list. Never share it or write it into logs.</pre>
+
+<div class="copy-row"><h2>OpenClaw config (json5)</h2><button class="copy" type="button" data-copy="openclaw">Copy</button></div>
+<pre class="snippet" id="openclaw">{
+  mcp: {
+    servers: {
+      shopping: {
+        url: "{{ mcp_url }}",
+        transport: "streamable-http",
+        headers: { Authorization: "Bearer {{ token }}" },
+      },
+    },
+  },
+}</pre>
+
+<div class="copy-row"><h2>Claude Code</h2><button class="copy" type="button" data-copy="claude">Copy</button></div>
+<pre class="snippet" id="claude">claude mcp add --transport http shopping {{ mcp_url }} --header "Authorization: Bearer {{ token }}"</pre>
+
+<div class="copy-row"><h2>Any MCP client</h2><button class="copy" type="button" data-copy="generic">Copy</button></div>
+<pre class="snippet" id="generic">MCP URL: {{ mcp_url }}
+Authorization: Bearer {{ token }}</pre>
+</div>
+<p class="small">Closing or reloading this page doesn't revoke the token. Lost it? Revoke it in the app and
+<a href="/connect">create a new one</a>.</p>
+<script nonce="{{ nonce }}">
+document.querySelectorAll("[data-copy]").forEach(function (button) {
+  button.addEventListener("click", function () {
+    var text = document.getElementById(button.dataset.copy).textContent;
+    var done = function (label) {
+      button.textContent = label;
+      setTimeout(function () { button.textContent = "Copy"; }, 2000);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done("Copied"); }, function () { done("Select and copy"); });
+    } else {
+      done("Select and copy");
+    }
+  });
+});
+</script>
+{% endblock %}

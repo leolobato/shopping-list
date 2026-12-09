@@ -1,0 +1,17 @@
+// Copy to LocalSigning.xcconfig (gitignored) and fill in your values. Everything here overrides Base.xcconfig.
+
+// Your Apple developer team ID (App Groups, the shared keychain and associated domains need a paid team).
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+
+// Your bundle ID. Derived from it: the Share Extension ($(APP_BUNDLE_ID).share), the App Group
+// (group.$(APP_BUNDLE_ID)) and the shared keychain group. The server's APP_BUNDLE_ID must match. Default: com.example.shoppinglist
+APP_BUNDLE_ID = com.yourname.shoppinglist
+
+// Your server's domain: the app talks to https://$(SERVER_HOST), and sign-in and invite links (Universal Links,
+// applinks:$(SERVER_HOST)) use the same domain. Default: list.example.com
+SERVER_HOST = list.yourdomain.com
+
+// Optional local-dev override of https://$(SERVER_HOST). In xcconfig "//" starts a comment, so write URLs with the
+// slashes split via a helper variable:
+// SLASH = /
+// SERVER_BASE_URL_OVERRIDE = http:$(SLASH)$(SLASH)localhost:8080

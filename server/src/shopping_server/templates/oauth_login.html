@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Sign in · Shopping List{% endblock %}
+{% block content %}
+{% if step == "email" %}
+<h1>{{ heading }}</h1>
+{% if flow == "oauth" %}
+{% include "_client_badge.html" %}
+<p>Sign in with the email you use in the Shopping List app. We'll email you a code.</p>
+{% else %}
+<p>Get an access token to paste into an agent that runs on a server or without a browser (like OpenClaw). Sign in
+with the email you use in the Shopping List app. We'll email you a code.</p>
+{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="{{ urls.email }}">
+  {% if req %}<input type="hidden" name="req" value="{{ req }}">{% endif %}
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input class="field" type="email" name="email" value="{{ email or '' }}" placeholder="you@example.com"
+         autocomplete="email" required autofocus>
+  <button class="button" type="submit">Email me a code</button>
+</form>
+{% if flow == "oauth" %}
+<p class="small">Connecting an agent on a server? <a href="/connect">Get a token instead</a></p>
+{% endif %}
+{% else %}
+<h1>Check your email</h1>
+<p>We sent a 6-digit code to <strong>{{ email }}</strong>. Enter it below, or open the link in the email in this
+browser. Got the email on another device? Type the code here.</p>
+{% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="{{ urls.code }}">
+  <input type="hidden" name="req" value="{{ req }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input class="field code-input" type="text" name="code" inputmode="numeric" pattern="[0-9]*" maxlength="6"
+         autocomplete="one-time-code" placeholder="123456" required autofocus>
+  <button class="button" type="submit">Continue</button>
+</form>
+<form method="post" action="{{ urls.resend }}">
+  <input type="hidden" name="req" value="{{ req }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="button secondary" type="submit">Send again</button>
+</form>
+<p class="small">{% if resend_wait %}You can send again in {{ resend_wait }} seconds. {% endif %}Sending again
+replaces the code: only the newest email works.</p>
+<p class="small"><a href="{{ urls.change }}">Use a different email</a></p>
+{% endif %}
+{% endblock %}

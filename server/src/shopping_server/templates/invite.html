@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Join {{ household_name }} · Shopping List{% endblock %}
+{% block content %}
+<h1>Join {{ household_name }}</h1>
+<p>You've been invited to share a shopping list. Open the invite in the app, or enter this code after signing in:</p>
+<div class="code">{{ code }}</div>
+<a class="button" href="{{ url }}">Open in Shopping List</a>
+<p class="small">The invite expires after 7 days.</p>
+{% endblock %}

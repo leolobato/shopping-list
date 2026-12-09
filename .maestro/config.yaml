@@ -1,0 +1,4 @@
+# `make ui-test` runs the top-level flows, passing the built app's bundle id as APP_ID (`appId: ${APP_ID}`). They use the DEBUG preview harness (launch arguments `-UIPreviewList`,
+# `-UIPreviewSettings`): sample data, no sign-in, no server. `signin/` needs a local server; see signin/signin.yaml.
+flows:
+  - "*"

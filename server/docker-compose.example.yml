@@ -1,0 +1,57 @@
+# Example deployment. Copy to docker-compose.yml (or docker-compose.local.yml, which is gitignored), fill in your values
+# and run `docker compose up -d --build` from server/. Put a TLS-terminating reverse proxy in front of it for
+# https://list.example.com (see README.md#self-hosting).
+#
+# Before the first start, the data directory must be writable by the container user (uid 10001):
+#   sudo mkdir -p /srv/shopping-list && sudo chown -R 10001:10001 /srv/shopping-list
+#
+# Secrets (SMTP password, Anthropic key) come from the environment or a .env file next to this one, never this file.
+services:
+  shopping-list:
+    build:
+      context: .
+      # args:
+      #   GIT_COMMIT: abc1234        # optional, set as GIT_COMMIT in the image (not exposed over HTTP)
+    image: shopping-list:latest
+    restart: unless-stopped
+    ports:
+      # Only the reverse proxy needs to reach this. If it runs on the same host, publish on loopback only
+      # ("127.0.0.1:8080:8080"); the container then usually sees the Docker bridge gateway (e.g. 172.17.0.1) as the
+      # peer, so that is the address for FORWARDED_ALLOW_IPS.
+      - "8080:8080"
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      # Multipart uploads (up to 16 MB) spool here.
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 200
+    volumes:
+      - /srv/shopping-list:/data
+    environment:
+      PUBLIC_BASE_URL: https://list.example.com
+      ALLOWED_HOSTS: list.example.com
+      # Your reverse proxy's address as the container sees it: only it may set X-Forwarded-For. Never "*" (the server
+      # refuses to start with it). Check `docker logs` after a request: the access log must show real client IPs.
+      FORWARDED_ALLOW_IPS: "192.0.2.10"
+      SIGNUP_MODE: invite
+      # Who may create a household (comma-separated). Everyone else joins by invite.
+      ADMIN_EMAILS: you@example.com
+      # Outgoing email for sign-in codes and links. Any SMTP provider works, for example Resend:
+      #   SMTP_HOST: smtp.resend.com / SMTP_PORT: "587" / SMTP_USER: resend / SMTP_PASSWORD: <Resend API key>
+      SMTP_HOST: smtp.example.com
+      SMTP_PORT: "587"
+      SMTP_USER: your-smtp-user
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      SMTP_FROM: "Shopping List <list@example.com>"
+      # Universal Links: must match the iOS build (DEVELOPMENT_TEAM and APP_BUNDLE_ID in LocalSigning.xcconfig).
+      APPLE_TEAM_ID: YOUR_TEAM_ID
+      APP_BUNDLE_ID: com.example.shoppinglist
+      # Must stay false: the server refuses to start with it on an https PUBLIC_BASE_URL.
+      DEV_EMAIL_LOG: "false"
+      # IMPORT_ARCHIVE: "true"          # keep raw recipe payloads in /data/imports for debugging (14 days)
+      # ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}   # optional AI cleanup of ingredient names

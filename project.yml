@@ -1,0 +1,138 @@
+name: ShoppingList
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "26.0"
+configFiles:
+  Debug: Configuration/Base.xcconfig
+  Release: Configuration/Base.xcconfig
+targets:
+  ShoppingList:
+    type: application
+    platform: iOS
+    sources:
+      - path: ShoppingList
+        excludes:
+          - AppIcon.icon
+      - path: ShoppingList/AppIcon.icon
+        type: file
+        buildPhase: resources
+      - path: Shared
+    dependencies:
+      - target: ShareExtension
+        embed: true
+    info:
+      path: ShoppingList/Info.plist
+      properties:
+        ServerHost: $(SERVER_HOST)
+        AppGroupID: $(APP_GROUP_ID)
+        ServerBaseURLOverride: $(SERVER_BASE_URL_OVERRIDE)
+        KeychainAccessGroup: $(AppIdentifierPrefix)$(APP_BUNDLE_ID).shared
+        # Plain http only to local hosts (localhost, *.local, LAN IPs) for the SERVER_BASE_URL_OVERRIDE dev setup.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    entitlements:
+      path: ShoppingList/ShoppingList.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - $(APP_GROUP_ID)
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)$(APP_BUNDLE_ID).shared
+        com.apple.developer.associated-domains:
+          - applinks:$(SERVER_HOST)
+        # Mac Catalyst
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        PRODUCT_NAME: ShoppingList
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "6.0"
+        TARGETED_DEVICE_FAMILY: "1,6"
+        SUPPORTS_MACCATALYST: YES
+        # Same bundle id on the Mac, so universal links, the app group and the shared keychain match the iPhone app.
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Shopping List
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 Leonardo Lobato"
+  ShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+        excludes:
+          - Info.plist
+          - ShareExtension.entitlements
+      - path: Shared
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Shopping List
+        ServerHost: $(SERVER_HOST)
+        AppGroupID: $(APP_GROUP_ID)
+        ServerBaseURLOverride: $(SERVER_BASE_URL_OVERRIDE)
+        KeychainAccessGroup: $(AppIdentifierPrefix)$(APP_BUNDLE_ID).shared
+        # Plain http only to local hosts (localhost, *.local, LAN IPs) for the SERVER_BASE_URL_OVERRIDE dev setup.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule: >-
+              SUBQUERY (extensionItems, $extensionItem, SUBQUERY ($extensionItem.attachments, $attachment,
+              ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.plain-text"
+              OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.url"
+              OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.file-url"
+              OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.data").@count >= 1).@count >= 1
+    entitlements:
+      path: ShareExtension/ShareExtension.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - $(APP_GROUP_ID)
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)$(APP_BUNDLE_ID).shared
+        # Mac Catalyst
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.files.user-selected.read-only: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).share
+        PRODUCT_NAME: ShareExtension
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "6.0"
+        TARGETED_DEVICE_FAMILY: "1,6"
+        SUPPORTS_MACCATALYST: YES
+        # Same bundle id on the Mac, so universal links, the app group and the shared keychain match the iPhone app.
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
+  ShoppingListTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: ShoppingListTests
+    dependencies:
+      - target: ShoppingList
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).tests
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  ShoppingList:
+    build:
+      targets:
+        ShoppingList: all
+    test:
+      targets:
+        - ShoppingListTests

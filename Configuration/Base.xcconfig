@@ -1,0 +1,16 @@
+// Shared defaults. Override DEVELOPMENT_TEAM, APP_BUNDLE_ID and SERVER_HOST in LocalSigning.xcconfig (gitignored);
+// see LocalSigning.xcconfig.example.
+DEVELOPMENT_TEAM =
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = Apple Development
+
+// The Share Extension is $(APP_BUNDLE_ID).share; the app group and keychain group derive from it too.
+APP_BUNDLE_ID = com.example.shoppinglist
+
+// Your server's domain: the app talks to https://$(SERVER_HOST) and claims it for Universal Links.
+SERVER_HOST = list.example.com
+APP_GROUP_ID = group.$(APP_BUNDLE_ID)
+// Debug only: when non-empty the app uses this instead of https://$(SERVER_HOST). Note: "//" starts a comment in xcconfig.
+SERVER_BASE_URL_OVERRIDE =
+
+#include? "LocalSigning.xcconfig"

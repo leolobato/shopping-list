@@ -1,0 +1,51 @@
+# Create a group, add to it, collapse a group, delete a group (DEBUG harness, no server).
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+    arguments:
+      "-UIPreviewList": true
+- extendedWaitUntil:
+    visible: "Fluffy Pancakes" # sample data: only the harness shows it
+    timeout: 15000
+
+# New Group opens a new-item row inside it.
+- tapOn: "More"
+- tapOn: "New Group"
+- inputText: "Picnic"
+- tapOn: "Create"
+- waitForAnimationToEnd # the new row focuses itself
+- inputText: "Grapes"
+- pressKey: Enter
+- pressKey: Enter
+- waitForAnimationToEnd
+- assertVisible: "Picnic"
+- assertVisible: "Grapes"
+- assertVisible: "More"
+
+# Collapse and expand a group from its header.
+- tapOn: "Hardware Store"
+- extendedWaitUntil:
+    notVisible: "Light bulbs"
+    timeout: 5000
+- tapOn: "Hardware Store"
+- extendedWaitUntil:
+    visible: "Light bulbs"
+    timeout: 5000
+
+# Delete Group (with its items) from the header menu, after confirming.
+- scrollUntilVisible:
+    element: "Actions for Picnic"
+    direction: DOWN
+- tapOn: "Actions for Picnic"
+- tapOn: "Delete Group"
+- extendedWaitUntil:
+    visible: "Delete “Picnic” and its item?"
+    timeout: 5000
+- tapOn:
+    text: "Delete Group"
+    index: 0
+- extendedWaitUntil:
+    notVisible: "Picnic"
+    timeout: 5000
+- assertNotVisible: "Grapes"

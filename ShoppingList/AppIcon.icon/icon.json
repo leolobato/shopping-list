@@ -1,0 +1,21 @@
+{
+  "fill": {
+    "solid": "srgb:0.17647,0.54902,0.33725,1.00000"
+  },
+  "groups": [
+    {
+      "name": "ShoppingList",
+      "layers": [
+        {
+          "name": "Cart",
+          "image-name": "cart.svg",
+          "glass": false
+        }
+      ],
+      "shadow": { "kind": "none", "opacity": 0 },
+      "specular": false,
+      "translucency": { "enabled": false, "value": 0 }
+    }
+  ],
+  "supported-platforms": { "squares": "shared" }
+}

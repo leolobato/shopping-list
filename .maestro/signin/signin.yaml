@@ -1,0 +1,45 @@
+# Real sign-in against a local server. Not part of `make ui-test` (needs a server and a code).
+#
+# 1. Run the server with emails logged (`make server-run` sets DEV_EMAIL_LOG=true; ADMIN_EMAILS lets the account
+#    create a household):  ADMIN_EMAILS=tester@example.com make server-run
+# 2. Build the app against it and install it on the UI-test simulator:
+#      make build XCODEBUILD_ARGS="SERVER_BASE_URL_OVERRIDE=http://localhost:8080"
+#      xcrun simctl install <udid> build/Build/Products/Debug-iphonesimulator/ShoppingList.app
+# 3. Request a code (any unused code for the email works, including one requested outside the app):
+#      curl -X POST localhost:8080/api/auth/start -H 'content-type: application/json' -d '{"email":"tester@example.com"}'
+#    and read "sign-in code: NNNNNN" from the server log.
+# 4. With the app signed out (it starts on the email screen), passing the bundle id the app was built with:
+#      maestro --device <udid> test -e APP_ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' \
+#        build/Build/Products/Debug-iphonesimulator/ShoppingList.app/Info.plist) \
+#        -e EMAIL=tester@example.com -e CODE=NNNNNN .maestro/signin/signin.yaml
+appId: ${APP_ID}
+env:
+  EMAIL: tester@example.com
+  HOUSEHOLD: Home
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Email"
+    timeout: 15000
+- tapOn: "Email"
+- inputText: ${EMAIL}
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Check your email"
+    timeout: 10000
+- tapOn: "Sign-in code"
+- inputText: ${CODE}
+# A new account lands on household set-up; an existing member goes straight to the list.
+- extendedWaitUntil:
+    visible: "Set Up Your Household|More"
+    timeout: 15000
+- runFlow:
+    when:
+      visible: "Set Up Your Household"
+    commands:
+      - tapOn: "Household name"
+      - inputText: ${HOUSEHOLD}
+      - pressKey: Enter
+- extendedWaitUntil:
+    visible: "More"
+    timeout: 15000

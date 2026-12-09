@@ -1,0 +1,17 @@
+Sign in to Shopping List
+
+{% if flow == "oauth" %}Someone asked to connect an app to the Shopping List of {{ email }} on {{ requested_at }}.
+
+To continue, open this link in the browser where you started connecting:{% elif flow == "connect" %}Someone asked for an access token for an agent on the Shopping List of {{ email }} on {{ requested_at }}.
+
+To continue, open this link in the browser where you started:{% else %}Someone asked to sign in to Shopping List as {{ email }} on {{ requested_at }}.
+
+To sign in, open this link on the iPhone or Mac where you're signing in:{% endif %}
+{{ link_url }}
+
+Or type this code {% if flow == "app" %}into the app{% else %}on that sign-in page{% endif %}:
+{{ code }}
+
+The link and code expire in {{ validity }}. If you asked for another email, only the newest one works.
+Never share them with anyone.
+If you didn't request this, ignore this email: nobody can sign in without the code or the link.

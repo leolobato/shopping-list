@@ -1,0 +1,43 @@
+# New Group from Text: a pasted list (one item per line, list markers stripped) becomes a new group (DEBUG harness, no server).
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+    arguments:
+      "-UIPreviewList": true
+- extendedWaitUntil:
+    visible: "Fluffy Pancakes" # sample data: only the harness shows it
+    timeout: 15000
+
+- tapOn: "More"
+- tapOn: "New Group from Text…"
+- extendedWaitUntil:
+    visible: "New Group from Text"
+    timeout: 5000
+
+- tapOn:
+    id: "groupName"
+- inputText: "Pasta Night"
+# A TextEditor ignores "\n" in inputText, so type line by line.
+- tapOn:
+    id: "groupItemsText"
+- inputText: "- Spaghetti"
+- pressKey: Enter
+- inputText: "• Tomatoes"
+- pressKey: Enter
+- inputText: "- [ ] Basil"
+- extendedWaitUntil:
+    visible: "3 items: Spaghetti, Tomatoes, Basil"
+    timeout: 5000
+- tapOn: "Add"
+
+- extendedWaitUntil:
+    notVisible: "New Group from Text"
+    timeout: 5000
+- extendedWaitUntil:
+    visible: "Pasta Night"
+    timeout: 5000
+- assertVisible: "Spaghetti"
+- assertVisible: "Tomatoes"
+- assertVisible: "Basil"
+- assertNotVisible: "- Spaghetti"

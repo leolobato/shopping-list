@@ -1,0 +1,51 @@
+# Quick add, check and delete items on the sample list (DEBUG harness, no server).
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+    arguments:
+      "-UIPreviewList": true
+- extendedWaitUntil:
+    visible: "Sourdough bread" # sample data: only the harness shows it
+    timeout: 15000
+
+# Quick add: Return adds the item and opens a new row; Return on the empty row ends adding.
+- tapOn: "New Item"
+- waitForAnimationToEnd # the new row focuses itself
+- inputText: "Apples"
+- pressKey: Enter
+- inputText: "Pears"
+- pressKey: Enter
+- pressKey: Enter
+- waitForAnimationToEnd
+# Regression: ending a quick add used to leave the toolbar stuck on "Done".
+- assertVisible: "More"
+- assertVisible: "Apples"
+- assertVisible: "Pears"
+
+# A second quick add right after the first (the new row must take focus again).
+- tapOn: "New Item"
+- waitForAnimationToEnd # the new row focuses itself
+- inputText: "Plums"
+- pressKey: Enter
+- pressKey: Enter
+- waitForAnimationToEnd
+- assertVisible: "Plums"
+- assertVisible: "More"
+
+# Check: the row lingers for a moment, then hides (Show Completed is off).
+- tapOn:
+    text: "Apples"
+    index: 0
+- extendedWaitUntil:
+    notVisible: "Apples"
+    timeout: 5000
+
+# Delete with the swipe action.
+- swipe:
+    from: "Bananas"
+    direction: LEFT
+- tapOn: "Delete"
+- extendedWaitUntil:
+    notVisible: "Bananas"
+    timeout: 5000

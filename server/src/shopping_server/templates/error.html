@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Shopping List{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p>{{ message }}</p>
+{% if link_url %}<a class="button" href="{{ link_url }}">{{ link_text }}</a>{% endif %}
+{% if note %}<p class="small">{{ note }}</p>{% endif %}
+{% endblock %}
