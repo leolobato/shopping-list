@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The quick-add row at the end of a section. It focuses itself when it appears. Return (a newline in the multi-line
+/// The quick-add row, at the end of a section or right below the item where Return was pressed. It focuses itself when it appears. Return (a newline in the multi-line
 /// field, so the keyboard stays up) calls `onReturn` with the typed text; losing focus calls `onEndEditing`.
 struct NewItemRow: View {
-    let section: ListSection
+    /// This row's identity. Focus is keyed by it, so a row that replaces another in the same section can take focus.
+    let rowID: UUID
     @Binding var text: String
     var focus: FocusState<ListField?>.Binding
     /// Changes when the row should take focus again while it is already on screen.
@@ -17,7 +18,7 @@ struct NewItemRow: View {
     /// resigned) first reads as focused and is then reverted; that revert must not close the row.
     @State private var settled = false
 
-    private var isFocused: Bool { focus.wrappedValue == .draft(section) }
+    private var isFocused: Bool { focus.wrappedValue == .draft(rowID) }
 
     var body: some View {
         // Centered: an empty field's placeholder has no usable first baseline.
@@ -28,10 +29,9 @@ struct NewItemRow: View {
                 .accessibilityHidden(true)
 
             TextField("New Item", text: interceptingReturn, axis: .vertical)
-                .focused(focus, equals: .draft(section))
-                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                .focused(focus, equals: .draft(rowID))
         }
-        .padding(.vertical, 2)
+        .modifier(CompactListRow())
         .moveDisabled(true)
         .deleteDisabled(true)
         .task(id: focusRequest) { await focusWhenReady() }
@@ -45,7 +45,7 @@ struct NewItemRow: View {
     private func focusWhenReady() async {
         settled = false
         for _ in 0..<20 {
-            if !isFocused { focus.wrappedValue = .draft(section) }
+            if !isFocused { focus.wrappedValue = .draft(rowID) }
             try? await Task.sleep(nanoseconds: 75_000_000)
             if Task.isCancelled { return }
             guard isFocused else { continue }

@@ -18,7 +18,8 @@ enum ListSection: Hashable {
 enum ListField: Hashable {
     case item(String)
     case note(String)
-    case draft(ListSection)
+    /// The new-item row, by its row id (`ListScreen.draftRowID`).
+    case draft(UUID)
 }
 
 /// The household's shopping list, styled after an Apple Reminders list (plan step 8.1).
@@ -38,6 +39,8 @@ struct ListScreen: View {
 
     @FocusState private var focus: ListField?
     @State private var draftSection: ListSection?
+    /// The item the new-item row sits right below (Return in an item's name); nil puts it at the end of the section.
+    @State private var draftAnchorID: String?
     @State private var draftText = ""
     /// Bumped to ask an already-visible new-item row to take focus again (it retries until the field has it).
     @State private var draftFocusRequest = 0
@@ -61,10 +64,11 @@ struct ListScreen: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 list
-                    .onChange(of: draftSection) { section in
-                        guard section != nil else { return }
+                    // A new row id means a new-item row just opened (possibly in the same section as the last one).
+                    .onChange(of: draftRowID) { rowID in
                         Task { @MainActor in
-                            withAnimation { proxy.scrollTo(draftRowID, anchor: .bottom) }
+                            guard draftSection != nil else { return }
+                            withAnimation { proxy.scrollTo(SectionRow.draftID(rowID), anchor: .bottom) }
                         }
                     }
                     .onChange(of: revealGroupID) { groupID in
@@ -103,7 +107,7 @@ struct ListScreen: View {
             Section {
                 rows(for: .root)
             }
-            .listSectionSeparator(.hidden, edges: .top)
+            .listSectionSeparator(.hidden)
             ForEach(model.groups) { group in
                 Section {
                     if !model.isCollapsed(group.id) {
@@ -123,7 +127,7 @@ struct ListScreen: View {
                         onDelete: { deletingGroup = group }
                     )
                 }
-                .listSectionSeparator(.hidden, edges: .top)
+                .listSectionSeparator(.hidden)
             }
         }
         .listStyle(.plain)
@@ -163,56 +167,40 @@ struct ListScreen: View {
 
     @ViewBuilder
     private func rows(for section: ListSection) -> some View {
-        // Exactly `items(inGroup:)`, so `onMove` offsets match the view model's.
-        ForEach(model.items(inGroup: section.groupID)) { item in
-            ItemRow(
-                item: item,
-                focus: $focus,
-                onToggle: { toggle(item) },
-                onRename: { text in withAnimation { model.rename(item.id, to: text) } },
-                onUpdateNote: { note in model.updateNote(item.id, to: note) }
-            )
-            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                Button(role: .destructive) {
-                    delete(item)
-                } label: {
-                    Label("Delete", systemImage: "trash")
-                }
-                Button {
-                    movingItem = item
-                } label: {
-                    Label("Move…", systemImage: "folder")
-                }
-                .tint(.indigo)
-            }
-            .contextMenu {
-                Button {
-                    movingItem = item
-                } label: {
-                    Label("Move to…", systemImage: "folder")
-                }
-                Button(role: .destructive) {
-                    delete(item)
-                } label: {
-                    Label("Delete", systemImage: "trash")
-                }
+        let items = model.items(inGroup: section.groupID)
+        let draftIndex = draftSection == section ? draftInsertionIndex(in: items) : nil
+        let rows = SectionRow.rows(items: items, draftRowID: draftRowID, at: draftIndex)
+
+        // One `ForEach` for the items and the new-item row, so the row keeps its identity (and the keyboard) as it moves
+        // down after each Return. `onMove` offsets skip it to match `items(inGroup:)`.
+        ForEach(rows) { row in
+            switch row {
+            case .item(let item):
+                itemRow(item, in: section)
+            case .draft(let rowID):
+                NewItemRow(
+                    rowID: rowID,
+                    text: $draftText,
+                    focus: $focus,
+                    focusRequest: draftFocusRequest,
+                    onReturn: { text in submitDraft(text, in: section) },
+                    onEndEditing: { endDraft(in: section, rowID: rowID) }
+                )
             }
         }
         .onMove { source, destination in
-            model.moveItems(inGroup: section.groupID, fromOffsets: source, toOffset: destination)
+            let itemOffset = { (offset: Int) in
+                guard let draftIndex, offset > draftIndex else { return offset }
+                return offset - 1
+            }
+            model.moveItems(
+                inGroup: section.groupID,
+                fromOffsets: IndexSet(source.filter { $0 != draftIndex }.map(itemOffset)),
+                toOffset: itemOffset(destination)
+            )
         }
 
-        if draftSection == section {
-            NewItemRow(
-                section: section,
-                text: $draftText,
-                focus: $focus,
-                focusRequest: draftFocusRequest,
-                onReturn: { text in submitDraft(text, in: section) },
-                onEndEditing: { endDraft(in: section) }
-            )
-            .id(draftRowID)
-        } else if showsTapToAdd(in: section) {
+        if showsTapToAdd(in: section, draftAtEnd: draftIndex == appendIndex(in: items)) {
             TapToAddRow(
                 height: isLastSection(section) ? 160 : 16,
                 accessibilityLabel: tapToAddLabel(for: section)
@@ -220,6 +208,56 @@ struct ListScreen: View {
                 startDraft(in: section)
             }
         }
+    }
+
+    private func itemRow(_ item: ListItem, in section: ListSection) -> some View {
+        ItemRow(
+            item: item,
+            focus: $focus,
+            onToggle: { toggle(item) },
+            onRename: { text in withAnimation { model.rename(item.id, to: text) } },
+            onUpdateNote: { note in model.updateNote(item.id, to: note) },
+            onReturn: { returnInItem(item, in: section) }
+        )
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button(role: .destructive) {
+                delete(item)
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+            Button {
+                movingItem = item
+            } label: {
+                Label("Move…", systemImage: "folder")
+            }
+            .tint(.indigo)
+        }
+        .contextMenu {
+            Button {
+                movingItem = item
+            } label: {
+                Label("Move to…", systemImage: "folder")
+            }
+            Button(role: .destructive) {
+                delete(item)
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+        }
+    }
+
+    /// Where the new-item row goes, matching where `addItem(afterItemID:)` will put what's typed: right below its anchor
+    /// while that is an unchecked row here, otherwise where an appended item shows.
+    private func draftInsertionIndex(in items: [ListItem]) -> Int {
+        if let draftAnchorID, let index = items.firstIndex(where: { $0.id == draftAnchorID }), !items[index].isChecked {
+            return index + 1
+        }
+        return appendIndex(in: items)
+    }
+
+    /// Where an appended (unchecked) item shows: after the unchecked rows, above any completed rows shown at the end.
+    private func appendIndex(in items: [ListItem]) -> Int {
+        items.firstIndex { $0.isChecked && !model.isLingering($0.id) } ?? items.count
     }
 
     // MARK: Toolbar
@@ -344,16 +382,29 @@ struct ListScreen: View {
 
     // MARK: Quick add
 
-    private func startDraft(in section: ListSection) {
-        if let current = draftSection, current != section {
+    /// Opens the new-item row at the end of `section`, or right below `anchorID`.
+    private func startDraft(in section: ListSection, after anchorID: String? = nil) {
+        if draftSection == section && draftAnchorID == anchorID {
+            draftFocusRequest += 1
+            return
+        }
+        if let current = draftSection {
             addDraftText(to: current)
         }
-        if draftSection == section {
-            draftFocusRequest += 1
-        } else {
-            draftText = ""
-            draftRowID = UUID()
-            draftSection = section // `NewItemRow` focuses itself when it appears
+        draftText = ""
+        draftAnchorID = anchorID
+        draftRowID = UUID()
+        draftSection = section // `NewItemRow` focuses itself when it appears
+    }
+
+    /// Return in an item's name (Reminders): a new row right below it, keeping the keyboard up. The item field keeps
+    /// focus until the new row takes it, which commits the rename. Deferred: this runs inside the text view's edit callback.
+    private func returnInItem(_ item: ListItem, in section: ListSection) {
+        Task { @MainActor in
+            // The text view can deliver the Return twice; act only while the item is still being edited.
+            guard focus == .item(item.id) else { return }
+            // A checked item has no "below" among the unchecked rows new items join; add at the end of the section.
+            startDraft(in: section, after: item.isChecked ? nil : item.id)
         }
     }
 
@@ -376,20 +427,29 @@ struct ListScreen: View {
         }
     }
 
-    /// Focus left the new-item row: keep what was typed and close it.
-    private func endDraft(in section: ListSection) {
-        guard draftSection == section else { return }
+    /// Focus left the new-item row: keep what was typed and close it. With `rowID`, only if that row is still the open one
+    /// (a replaced row reports losing focus after its successor opened).
+    private func endDraft(in section: ListSection, rowID: UUID? = nil) {
+        guard draftSection == section, rowID == nil || rowID == draftRowID else { return }
         addDraftText(to: section)
         draftSection = nil
+        draftAnchorID = nil
     }
 
+    /// Adds what was typed to `section`: at the end, or below the anchor, which then moves to the last added item so the
+    /// new-item row follows it down.
     private func addDraftText(to section: ListSection) {
         let lines = lines(of: draftText)
         draftText = ""
         guard !lines.isEmpty else { return }
+        let anchored = draftSection == section && draftAnchorID != nil
         withAnimation {
-            // A pasted line over the server's limit is cut to fit rather than rejected by the server.
-            for line in lines { model.addItem(ListLimits.truncated(line, to: ListLimits.itemText), groupID: section.groupID) }
+            for line in lines {
+                // A pasted line over the server's limit is cut to fit rather than rejected by the server.
+                let text = ListLimits.truncated(line, to: ListLimits.itemText)
+                let id = model.addItem(text, groupID: section.groupID, afterItemID: anchored ? draftAnchorID : nil)
+                if anchored, let id { draftAnchorID = id }
+            }
         }
     }
 
@@ -414,8 +474,10 @@ struct ListScreen: View {
     }
 
     /// The root section only gets a tap target when it has rows or is the only section (the bottom bar covers the rest).
-    private func showsTapToAdd(in section: ListSection) -> Bool {
-        section != .root || !model.rootItems.isEmpty || model.groups.isEmpty
+    /// None while the new-item row is already where an appended item goes.
+    private func showsTapToAdd(in section: ListSection, draftAtEnd: Bool) -> Bool {
+        if draftAtEnd { return false }
+        return section != .root || !model.rootItems.isEmpty || model.groups.isEmpty
     }
 
     private func tapToAddLabel(for section: ListSection) -> String {
@@ -442,6 +504,28 @@ struct ListScreen: View {
 
     private func isPresent<T>(_ binding: Binding<T?>) -> Binding<Bool> {
         Binding(get: { binding.wrappedValue != nil }, set: { if !$0 { binding.wrappedValue = nil } })
+    }
+}
+
+/// A row of a section: an item, or the new-item row.
+private enum SectionRow: Identifiable {
+    case item(ListItem)
+    case draft(UUID)
+
+    static func draftID(_ rowID: UUID) -> String { "draft-\(rowID.uuidString)" }
+
+    /// Items keep their own ids, so `scrollTo(item.id)` still finds them.
+    var id: String {
+        switch self {
+        case .item(let item): item.id
+        case .draft(let rowID): Self.draftID(rowID)
+        }
+    }
+
+    static func rows(items: [ListItem], draftRowID: UUID, at draftIndex: Int?) -> [SectionRow] {
+        var rows = items.map(SectionRow.item)
+        if let draftIndex { rows.insert(.draft(draftRowID), at: min(draftIndex, rows.count)) }
+        return rows
     }
 }
 

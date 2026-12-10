@@ -2,13 +2,15 @@ import SwiftUI
 
 /// One item: completion circle, inline-editable name, and a right-aligned inline note (full note on tap when long;
 /// a "Add Note" field under the name while editing).
-/// Edits commit on Return or when focus leaves; an emptied name deletes the item (the view model handles that).
+/// Edits commit when focus leaves; an emptied name deletes the item (the view model handles that). Return in the name
+/// calls `onReturn` (Reminders opens a new row below), or ends editing when the name is empty; Return in the note ends editing.
 struct ItemRow: View {
     let item: ListItem
     var focus: FocusState<ListField?>.Binding
     let onToggle: () -> Void
     let onRename: (String) -> Void
     let onUpdateNote: (String?) -> Void
+    let onReturn: () -> Void
 
     @State private var text: String
     @State private var note: String
@@ -20,13 +22,15 @@ struct ItemRow: View {
         focus: FocusState<ListField?>.Binding,
         onToggle: @escaping () -> Void,
         onRename: @escaping (String) -> Void,
-        onUpdateNote: @escaping (String?) -> Void
+        onUpdateNote: @escaping (String?) -> Void,
+        onReturn: @escaping () -> Void = {}
     ) {
         self.item = item
         self.focus = focus
         self.onToggle = onToggle
         self.onRename = onRename
         self.onUpdateNote = onUpdateNote
+        self.onReturn = onReturn
         _text = State(initialValue: item.text)
         _note = State(initialValue: item.note ?? "")
     }
@@ -66,7 +70,7 @@ struct ItemRow: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    TextField("", text: returnEndsEditing($text), axis: .vertical)
+                    TextField("", text: returnOpensNewRow($text), axis: .vertical)
                         .focused(focus, equals: .item(item.id))
                         .foregroundStyle(item.isChecked ? .secondary : .primary)
                         .layoutPriority(1)
@@ -93,9 +97,8 @@ struct ItemRow: View {
                         .accessibilityHint("Hides the full note")
                 }
             }
-            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
-        .padding(.vertical, 2)
+        .modifier(CompactListRow())
         .onChange(of: isEditingText) { editing in
             if !editing { onRename(text) }
         }
@@ -113,6 +116,25 @@ struct ItemRow: View {
 
     /// Multi-line fields wrap long names; Return arrives as a newline, which ends editing (and so commits) instead.
     private func returnEndsEditing(_ binding: Binding<String>) -> Binding<String> {
+        interceptingNewlines(binding) { _ in focus.wrappedValue = nil }
+    }
+
+    /// Return in the name keeps the keyboard up and asks for a new row below; the new row taking focus commits the rename.
+    /// An emptied name ends editing instead (the item is deleted, so there's nothing to add below), as does pasting
+    /// several lines.
+    private func returnOpensNewRow(_ binding: Binding<String>) -> Binding<String> {
+        interceptingNewlines(binding) { isReturn in
+            if isReturn && !binding.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty {
+                onReturn()
+            } else {
+                focus.wrappedValue = nil
+            }
+        }
+    }
+
+    /// Strips newlines (joining pasted lines with spaces), then calls `handle` with whether the edit was a single typed
+    /// Return (one newline added) rather than a paste.
+    private func interceptingNewlines(_ binding: Binding<String>, handle: @escaping (Bool) -> Void) -> Binding<String> {
         Binding(
             get: { binding.wrappedValue },
             set: { newValue in
@@ -120,14 +142,31 @@ struct ItemRow: View {
                     binding.wrappedValue = newValue
                     return
                 }
+                let isReturn = newValue.count == binding.wrappedValue.count + 1
+                    && newValue.filter(\.isNewline).count == 1
                 binding.wrappedValue = newValue
                     .components(separatedBy: .newlines)
                     .map { $0.trimmingCharacters(in: .whitespaces) }
                     .filter { !$0.isEmpty }
                     .joined(separator: " ")
-                focus.wrappedValue = nil
+                handle(isReturn)
             }
         )
+    }
+}
+
+/// Reminders-style rows: no separators and tight vertical insets, so a one-line item is about 44pt tall. Before iOS 26
+/// a row's vertical insets can't be set without also fixing its horizontal ones, so those rows keep the default height.
+struct CompactListRow: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+                .listRowSeparator(.hidden)
+                .listRowInsets(.vertical, 8)
+        } else {
+            content
+                .listRowSeparator(.hidden)
+        }
     }
 }
 

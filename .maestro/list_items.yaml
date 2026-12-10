@@ -49,3 +49,31 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     notVisible: "Bananas"
     timeout: 5000
+
+# Return in an item's name commits the edit and opens a new row right below it (Reminders), keeping the keyboard up;
+# Return on the empty row ends adding. Index 1: index 0 is the item's completion circle, which shares its label.
+- tapOn:
+    text: "Milk"
+    index: 1
+- eraseText: 10
+- inputText: "Oat milk"
+- pressKey: Enter
+- waitForAnimationToEnd # the new row focuses itself
+- assertVisible: "New Item" # the new row's placeholder
+- inputText: "Butter"
+- pressKey: Enter
+- inputText: "Jam"
+- pressKey: Enter
+- pressKey: Enter
+- waitForAnimationToEnd
+- assertVisible: "More"
+- assertNotVisible: "Milk"
+- assertVisible:
+    text: "Butter"
+    below: "Oat milk"
+- assertVisible:
+    text: "Jam"
+    below: "Butter"
+- assertVisible:
+    text: "Eggs"
+    below: "Jam"
