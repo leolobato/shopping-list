@@ -132,8 +132,9 @@ struct ItemRow: View {
         }
     }
 
-    /// Strips newlines (joining pasted lines with spaces), then calls `handle` with whether the edit was a single typed
-    /// Return (one newline added) rather than a paste.
+    /// Strips newlines (joining pasted lines with spaces), then calls `handle` with whether the edit was a typed Return
+    /// rather than a multi-line paste: one newline, added on its own or at the end (Return can arrive in the same edit as
+    /// an accepted autocorrection).
     private func interceptingNewlines(_ binding: Binding<String>, handle: @escaping (Bool) -> Void) -> Binding<String> {
         Binding(
             get: { binding.wrappedValue },
@@ -142,8 +143,8 @@ struct ItemRow: View {
                     binding.wrappedValue = newValue
                     return
                 }
-                let isReturn = newValue.count == binding.wrappedValue.count + 1
-                    && newValue.filter(\.isNewline).count == 1
+                let isReturn = newValue.filter(\.isNewline).count == 1
+                    && (newValue.last?.isNewline == true || newValue.count == binding.wrappedValue.count + 1)
                 binding.wrappedValue = newValue
                     .components(separatedBy: .newlines)
                     .map { $0.trimmingCharacters(in: .whitespaces) }
